@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Registration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Users;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
 
     public DbSet<LoginChallenge> LoginChallenges => Set<LoginChallenge>();
+
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<Permission> Permissions => Set<Permission>();
+
+    public DbSet<PermissionAction> PermissionActions => Set<PermissionAction>();
+
+    public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
+
+    public DbSet<RoleGrantAction> RoleGrantActions => Set<RoleGrantAction>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
+    public DbSet<RbacPolicyState> RbacPolicyState => Set<RbacPolicyState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,5 +109,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             challenge.Ignore(c => c.ExpiresAt);
             challenge.Ignore(c => c.ResendAllowedAt);
         });
+
+        modelBuilder.ConfigureRbac();
     }
 }
