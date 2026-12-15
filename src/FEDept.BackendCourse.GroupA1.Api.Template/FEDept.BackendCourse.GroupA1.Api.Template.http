@@ -105,3 +105,68 @@ POST {{host}}/auth/refresh
 POST {{host}}/auth/logout
 
 ###
+
+###
+
+# ---- RBAC administration (requires rbac@manage) ---------------------------
+# Set RBAC_BOOTSTRAP_ADMIN_USER_ID to your user's id and restart once; then log in to get the cookie.
+GET {{host}}/health/ready
+
+###
+
+GET {{host}}/admin/rbac/roles
+
+###
+
+POST {{host}}/admin/rbac/roles
+Content-Type: application/json
+
+{
+  "name": "editor",
+  "description": "Edits content"
+}
+
+###
+
+GET {{host}}/admin/rbac/permissions
+
+###
+
+POST {{host}}/admin/rbac/permissions
+Content-Type: application/json
+
+{
+  "name": "docs",
+  "actions": ["read", "write"]
+}
+
+###
+
+# Omit "actions" (or send []) to grant every current and future action of the permission.
+POST {{host}}/admin/rbac/grants
+Content-Type: application/json
+
+{
+  "roleId": "paste-role-id",
+  "permissionId": "paste-permission-id",
+  "actions": ["read"]
+}
+
+###
+
+GET {{host}}/admin/rbac/grants
+
+###
+
+GET {{host}}/admin/rbac/users/paste-user-id/roles
+
+###
+
+# Replaces the whole list; [] removes every role.
+PUT {{host}}/admin/rbac/users/paste-user-id/roles
+Content-Type: application/json
+
+{
+  "roleIds": ["paste-role-id"]
+}
+

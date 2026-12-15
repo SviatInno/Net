@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Email;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 using FEDept.BackendCourse.GroupA1.Api.Template.Security;
 using FEDept.BackendCourse.GroupA1.Api.Template.Users;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class RegistrationService(
     IEmailSender emailSender,
     TimeProvider timeProvider,
     IOptions<RegistrationOptions> options,
+    DefaultRoleAssignment defaultRole,
     ILogger<RegistrationService> logger)
 {
     private const string EmailUniqueIndex = "ux_users_email";
@@ -64,10 +66,10 @@ public sealed class RegistrationService(
         };
         db.Users.Add(user);
 
-        // RBAC is not connected yet: once it is, the "user" role is assigned here,
-        // in the same SaveChanges (transaction) that creates the active user.
         if (!_options.ConfirmationEnabled)
         {
+            // The default role is committed by the same SaveChanges (transaction) that creates the active user.
+            await defaultRole.StageAsync(user.Id, cancellationToken);
             if (!await TrySaveNewUserAsync(cancellationToken))
             {
                 return EmailTaken();
@@ -171,8 +173,8 @@ public sealed class RegistrationService(
             challenge.Touch();
             challenge.User.Status = UserStatus.Active;
             challenge.User.UpdatedAt = now;
-            // RBAC is not connected yet: once it is, assign the "user" role here (if missing),
-            // in the same SaveChanges as the status change.
+            // The default role (if missing) is committed by the same SaveChanges as the status change.
+            await defaultRole.StageAsync(challenge.UserId, cancellationToken);
             if (!await TrySaveConcurrentAsync(cancellationToken))
             {
                 continue;
