@@ -70,6 +70,8 @@ dotnet dev-certs https --trust
 | `POST` | `/auth/refresh` | New token pair from the `refresh_token` cookie. `204` + auth cookies. |
 | `POST` | `/auth/logout` | Clears both auth cookies. Always `204`. |
 | `GET` | `/auth/me` | Example protected endpoint: `200` with `userId` for a valid access cookie, otherwise `401`. |
+| `GET` | `/health/ready` | Readiness: `200` when the current RBAC policy is loaded, otherwise `503`. |
+| `GET` `POST` `PUT` `DELETE` | `/admin/rbac/...` | RBAC administration (roles, permissions, grants, user roles); requires `rbac@manage`. See [RBAC](#rbac). |
 
 ## Registration
 
@@ -125,6 +127,69 @@ Behavior summary:
 - Audit log events: 2000–2050 for authentication and 900–920 for rate limit, database and CSRF. They carry user IDs, attempt IDs, methods and reasons, and JWT failures are reported only as a category (`missing`, `malformed`, `signature`, `expired`, `claims`, `token_use`, `user_inactive`). Emails, passwords, hashes, codes, link tokens, JWTs, cookies and keys are never logged; the request ID comes from the logging scope.
 
 Example requests are available in [`FEDept.BackendCourse.GroupA1.Api.Template.http`](src/FEDept.BackendCourse.GroupA1.Api.Template/FEDept.BackendCourse.GroupA1.Api.Template.http).
+
+## RBAC
+
+Access is granted through roles: a user may have several roles, each role has grants of a permission with all or some of its actions. Missing configuration always means "denied". The schema lives in the tables `roles`, `permissions`, `permission_actions`, `role_grants`, `role_grant_actions`, `user_roles` and `rbac_policy_state` (policy version).
+
+| Key | Meaning |
+| --- | --- |
+| `RBAC_BOOTSTRAP_ADMIN_USER_ID` | ID of an existing user who gets the `admin` role from the initial configuration. Optional; a value that is not a user ID stops the application at startup. |
+
+Initial configuration runs at startup, once, and only while RBAC has no roles and no permissions:
+
+- permissions `rbac` (`manage`) and `users` (`read`, `read_any`, `update`, `update_any`, `delete`, `delete_any`, `list`);
+- role `user`: `users@read`, `users@update`, `users@delete`; role `admin`: `rbac@manage` and every `users` action, including ones added later;
+- `admin` goes to `RBAC_BOOTSTRAP_ADMIN_USER_ID`, `user` to every other existing user except `pending` ones; the policy version becomes `1`.
+
+If the setting is empty or the user does not exist, nothing is created and RBAC stays empty (a warning/error is logged). On a fresh database: register the first user, set `RBAC_BOOTSTRAP_ADMIN_USER_ID` to their ID and restart. Later restarts change nothing. Several instances starting at once are serialized by a row lock on `rbac_policy_state`.
+
+Default role: when registration makes a user `active` (directly, or by OTP / magic link confirmation), the `user` role is assigned in the same transaction unless the user already has it. `pending` users get no role. Before the bootstrap there is no `user` role, so nothing is assigned (event 3030) and the bootstrap assigns it later. This does not change the policy version: user role assignments are read on every access check, not cached in the snapshot.
+
+Access check (`AccessControl.AuthorizeAsync(userId, permission, action)` → `Allowed`, `Denied` or `Unavailable`):
+
+- Each instance keeps an immutable snapshot of permissions, actions and role grants, loaded at startup. User role assignments are not cached: every check reads the policy version and the user's roles in one query.
+- If the version differs from the snapshot, a new snapshot is read in one consistent transaction, validated (grants reference existing roles, permissions and actions; an all-actions grant has no explicit actions) and only then swapped in. Concurrent requests trigger one reload.
+- Access is allowed when at least one role has a grant of the permission covering the action (an all-actions grant covers every current action). Anything unknown or not normalized is denied. Roles in the JWT are never used.
+- If the database or a valid snapshot is unavailable, the result is `Unavailable` (503); an older snapshot is never used instead. A committed change that fails to load keeps returning `Unavailable` until a reload succeeds.
+- `GET /health/ready` returns `200` only when the snapshot of the current version is loaded, otherwise `503` with no details. `GET /health` stays a liveness check.
+- Audit log events: 3000–3004 (bootstrap), 3010–3013 (snapshot loaded, rejected, load failed, check unavailable), 3020–3022 (access denied with user, permission, action and operation; check unavailable; endpoint without a permission).
+
+Protecting endpoints. Every endpoint states its access explicitly:
+
+| Marker | Meaning |
+| --- | --- |
+| `.RequirePermission("users", "read")` | Session (`401 invalid_session` otherwise), then RBAC: `403 forbidden` or `503 service_unavailable` before the handler runs. Names are fixed on the server and validated at startup. |
+| `.AllowAnonymous()` | Public: health checks, OpenAPI, registration and login. |
+| `.RequireAuthorization()` | Session only, no RBAC: reserved for the authentication module (`/auth/me`). |
+| nothing | Denied by default: `401` without a session, `403` with one (logged as a configuration error). |
+
+The `403` body is the same for every request (no roles, permissions or hints whether the target exists), so a protected handler can look up its resource only after access is granted. Unknown routes and methods still get `404`/`405` from routing.
+
+### RBAC administration API
+
+Every operation requires `rbac@manage` (`403` before any validation or lookup, so `404` is only seen by administrators). Every change runs in one transaction that locks `rbac_policy_state`, applies the change, checks that at least one **active** user still has `rbac@manage`, increments the policy version and commits; a rejected change leaves data and version untouched. The next request (on any instance) uses the new version without a restart or a new token.
+
+| Method | Route | Body / result |
+| --- | --- | --- |
+| `GET` | `/admin/rbac/roles` | `200` roles by name |
+| `POST` | `/admin/rbac/roles` | `{ name, description? }` → `201` role |
+| `PUT` | `/admin/rbac/roles/{roleId}` | `{ name, description? }` → `200` role |
+| `DELETE` | `/admin/rbac/roles/{roleId}` | `204`; `409 role_in_use` if it has grants or users |
+| `GET` | `/admin/rbac/permissions` | `200` permissions with `actions` |
+| `POST` | `/admin/rbac/permissions` | `{ name, description?, actions }` → `201` |
+| `PUT` | `/admin/rbac/permissions/{permissionId}` | `{ name, description?, actions }` → `200`; `409 action_in_use` when removing an explicitly granted action |
+| `DELETE` | `/admin/rbac/permissions/{permissionId}` | `204`; `409 permission_in_use` if granted to a role |
+| `GET` | `/admin/rbac/grants` | `200` grants |
+| `POST` | `/admin/rbac/grants` | `{ roleId, permissionId, actions? }` → `201`; missing/empty `actions` = all current and future actions (`allActions: true, actions: []`) |
+| `PUT` | `/admin/rbac/grants/{grantId}` | same body → `200` |
+| `DELETE` | `/admin/rbac/grants/{grantId}` | `204` |
+| `GET` | `/admin/rbac/users/{userId}/roles` | `200 { userId, roleIds }` |
+| `PUT` | `/admin/rbac/users/{userId}/roles` | `{ roleIds }` → `200 { userId, roleIds }`; `[]` removes every role |
+
+Rules: names (roles, permissions, actions) are trimmed and lower-cased, then must match `^[a-z][a-z0-9._-]{0,63}$`; `description` is trimmed, at most 500 characters, empty is stored as `null`; a permission has 1–64 unique actions; ids are server-generated UUIDs.
+
+Errors: `400 validation_failed` (with `errors` per field: malformed id, name, description, repeated value, action not in the permission); `404 not_found`; `409` `role_name_taken`, `permission_name_taken`, `grant_exists`, `role_in_use`, `permission_in_use`, `action_in_use`, `last_rbac_manager`; `503 service_unavailable`. Audit events: 3040 (change: actor, operation, entity, new version) and 3041 (rejected: actor, operation, entity, version, status, code). Descriptions and request bodies are never logged.
 
 ## OpenAPI
 

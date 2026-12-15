@@ -21,7 +21,7 @@ public static class FrontendSecurityServiceCollectionExtensions
                 cors.AddDefaultPolicy(policy => policy
                     .WithOrigins(origin)
                     .AllowCredentials()
-                    .WithMethods(HttpMethods.Get, HttpMethods.Post)
+                    .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete)
                     .WithHeaders("Content-Type", CsrfProtectionMiddleware.HeaderName));
             }
         });

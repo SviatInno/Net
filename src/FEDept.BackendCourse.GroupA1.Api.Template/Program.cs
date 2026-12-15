@@ -1,8 +1,11 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Registration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure;
 using FEDept.BackendCourse.GroupA1.Api.Template.Security;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +24,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 
 builder.Services.AddRegistration(builder.Configuration);
 builder.Services.AddAuthenticationFeature(builder.Configuration);
+builder.Services.AddRbac();
 
 var app = builder.Build();
 
@@ -30,7 +34,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 else
 {
@@ -45,10 +49,18 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Ok())
+    .AllowAnonymous()
     .WithName("GetHealth");
+
+// Readiness: 200 only when the current RBAC policy is loaded, otherwise 503.
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains(RbacServiceCollectionExtensions.ReadinessTag),
+}).AllowAnonymous();
 
 app.MapRegistrationEndpoints();
 app.MapAuthenticationEndpoints();
+app.MapRbacAdminEndpoints();
 
 app.Run();
 
