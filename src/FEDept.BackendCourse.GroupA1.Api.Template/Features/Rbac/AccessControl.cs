@@ -1,8 +1,4 @@
-using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 
@@ -23,13 +19,13 @@ public enum AccessDecision
 /// never taken from the token. Every check compares the snapshot with the database version, so a
 /// policy change applies to the next request without a restart or a new token.
 /// </summary>
-public sealed class AccessControl(AppDbContext db, RbacPolicyStore store, ILogger<AccessControl> logger)
+public sealed class AccessControl(IRbacPolicyReader policy, RbacPolicyStore store, ILogger<AccessControl> logger)
 {
     public async Task<AccessDecision> AuthorizeAsync(Guid userId, string permission, string action, CancellationToken cancellationToken)
     {
         try
         {
-            var (version, roleIds) = await ReadVersionAndRolesAsync(userId, cancellationToken);
+            var (version, roleIds) = await policy.ReadVersionAndRolesAsync(userId, cancellationToken);
             var snapshot = await store.GetAsync(version, cancellationToken);
             // Names are compared as stored (normalized lower case); anything else is simply not found.
             return snapshot.Allows(roleIds, permission, action) ? AccessDecision.Allowed : AccessDecision.Denied;
@@ -43,42 +39,6 @@ public sealed class AccessControl(AppDbContext db, RbacPolicyStore store, ILogge
         {
             logger.PolicyUnavailable(exception.GetType().Name);
             return AccessDecision.Unavailable;
-        }
-    }
-
-    /// <summary>The policy version and the user's roles in one statement (one consistent read).</summary>
-    private async Task<(long Version, Guid[] RoleIds)> ReadVersionAndRolesAsync(Guid userId, CancellationToken cancellationToken)
-    {
-        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        await db.Database.OpenConnectionAsync(cancellationToken);
-        try
-        {
-            await using var command = new NpgsqlCommand(
-                """
-                SELECT s.version,
-                       ARRAY(SELECT ur.role_id FROM user_roles ur WHERE ur.user_id = @user_id)
-                FROM rbac_policy_state s
-                WHERE s.id = @state_id
-                """,
-                connection);
-            command.Parameters.AddWithValue("user_id", userId);
-            command.Parameters.AddWithValue("state_id", RbacPolicyState.SingletonId);
-            if (db.Database.CurrentTransaction?.GetDbTransaction() is NpgsqlTransaction transaction)
-            {
-                command.Transaction = transaction;
-            }
-
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-            if (!await reader.ReadAsync(cancellationToken))
-            {
-                throw new RbacPolicyInvalidException("policy_state_missing");
-            }
-
-            return (reader.GetInt64(0), reader.GetFieldValue<Guid[]>(1));
-        }
-        finally
-        {
-            await db.Database.CloseConnectionAsync();
         }
     }
 }

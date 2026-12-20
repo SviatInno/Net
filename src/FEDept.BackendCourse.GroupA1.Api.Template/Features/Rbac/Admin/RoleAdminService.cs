@@ -1,19 +1,13 @@
-using Microsoft.EntityFrameworkCore;
-
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
 
-public sealed partial class RbacAdminService
+public sealed class RoleAdminService(IRoleRepository roles, IRbacPolicyChanges changes, TimeProvider time)
 {
-    private const string RoleEntity = "role";
+    public async Task<IReadOnlyList<RoleResponse>> ListAsync(CancellationToken cancellationToken) =>
+        (await roles.ListAsync(cancellationToken)).Select(RoleResponse.From).ToList();
 
-    public async Task<IReadOnlyList<RoleResponse>> ListRolesAsync(CancellationToken cancellationToken) =>
-        (await db.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync(cancellationToken))
-        .Select(RoleResponse.From)
-        .ToList();
-
-    public Task<RbacAdminResult<RoleResponse>> CreateRoleAsync(Guid actor, RoleRequest request, CancellationToken cancellationToken) =>
+    public Task<RbacAdminResult<RoleResponse>> CreateAsync(Guid actor, RoleRequest request, CancellationToken cancellationToken) =>
         changes.ExecuteAsync<RoleResponse>(
-            Operation(actor, "CreateRole", RoleEntity),
+            AdminOperation.For(actor, "CreateRole", RbacAdminEntities.Role),
             async ct =>
             {
                 var validator = new RbacAdminValidator();
@@ -24,22 +18,22 @@ public sealed partial class RbacAdminService
                     return validator.Error;
                 }
 
-                if (await db.Roles.AnyAsync(r => r.Name == name, ct))
+                if (await roles.NameExistsAsync(name, ct))
                 {
-                    return RoleNameTaken;
+                    return NameTaken;
                 }
 
                 var now = time.GetUtcNow();
                 var role = new Role { Id = Guid.CreateVersion7(now), Name = name, Description = description, CreatedAt = now, UpdatedAt = now };
-                db.Roles.Add(role);
+                roles.Add(role);
                 return RoleResponse.From(role);
             },
             r => r.Id,
             cancellationToken);
 
-    public Task<RbacAdminResult<RoleResponse>> ReplaceRoleAsync(Guid actor, string? roleId, RoleRequest request, CancellationToken cancellationToken) =>
+    public Task<RbacAdminResult<RoleResponse>> ReplaceAsync(Guid actor, string? roleId, RoleRequest request, CancellationToken cancellationToken) =>
         changes.ExecuteAsync<RoleResponse>(
-            Operation(actor, "ReplaceRole", RoleEntity, roleId),
+            AdminOperation.For(actor, "ReplaceRole", RbacAdminEntities.Role, roleId),
             async ct =>
             {
                 var validator = new RbacAdminValidator();
@@ -51,14 +45,14 @@ public sealed partial class RbacAdminService
                     return validator.Error;
                 }
 
-                if (await db.Roles.SingleOrDefaultAsync(r => r.Id == id, ct) is not { } role)
+                if (await roles.FindAsync(id, ct) is not { } role)
                 {
-                    return RbacAdminError.NotFound(RoleEntity);
+                    return RbacAdminError.NotFound(RbacAdminEntities.Role);
                 }
 
-                if (role.Name != name && await db.Roles.AnyAsync(r => r.Name == name, ct))
+                if (role.Name != name && await roles.NameExistsAsync(name, ct))
                 {
-                    return RoleNameTaken;
+                    return NameTaken;
                 }
 
                 role.Name = name;
@@ -69,10 +63,9 @@ public sealed partial class RbacAdminService
             null,
             cancellationToken);
 
-    /// <summary>Only a role without grants and without users can be deleted.</summary>
-    public Task<RbacAdminResult<Unit>> DeleteRoleAsync(Guid actor, string? roleId, CancellationToken cancellationToken) =>
+    public Task<RbacAdminResult<Unit>> DeleteAsync(Guid actor, string? roleId, CancellationToken cancellationToken) =>
         changes.ExecuteAsync<Unit>(
-            Operation(actor, "DeleteRole", RoleEntity, roleId),
+            AdminOperation.For(actor, "DeleteRole", RbacAdminEntities.Role, roleId),
             async ct =>
             {
                 var validator = new RbacAdminValidator();
@@ -82,27 +75,27 @@ public sealed partial class RbacAdminService
                     return validator.Error;
                 }
 
-                if (await db.Roles.SingleOrDefaultAsync(r => r.Id == id, ct) is not { } role)
+                if (await roles.FindAsync(id, ct) is not { } role)
                 {
-                    return RbacAdminError.NotFound(RoleEntity);
+                    return RbacAdminError.NotFound(RbacAdminEntities.Role);
                 }
 
-                if (await db.RoleGrants.AnyAsync(g => g.RoleId == id, ct))
+                if (await roles.HasGrantsAsync(id, ct))
                 {
                     return RbacAdminError.Conflict("role_in_use", "The role has grants. Delete them first.");
                 }
 
-                if (await db.UserRoles.AnyAsync(ur => ur.RoleId == id, ct))
+                if (await roles.HasUsersAsync(id, ct))
                 {
                     return RbacAdminError.Conflict("role_in_use", "The role is assigned to users. Remove it from them first.");
                 }
 
-                db.Roles.Remove(role);
+                roles.Remove(role);
                 return default(Unit);
             },
             null,
             cancellationToken);
 
-    private static RbacAdminError RoleNameTaken =>
+    private static RbacAdminError NameTaken =>
         RbacAdminError.Conflict("role_name_taken", "A role with this name already exists.");
 }

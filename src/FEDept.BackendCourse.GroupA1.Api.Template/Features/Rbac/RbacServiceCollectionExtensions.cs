@@ -1,4 +1,5 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
@@ -23,8 +24,18 @@ public static class RbacServiceCollectionExtensions
         services.AddSingleton<RbacPolicyStore>();
         services.AddScoped<AccessControl>();
         services.AddScoped<DefaultRoleAssignment>();
-        services.AddScoped<RbacPolicyChanges>();
-        services.AddScoped<RbacAdminService>();
+
+        services.AddScoped<IRbacPolicyReader, PostgresRbacPolicyReader>();
+        services.AddScoped<IRbacPolicyChanges, RbacPolicyChanges>();
+        services.AddScoped<IRoleRepository, EfRoleRepository>();
+        services.AddScoped<IPermissionRepository, EfPermissionRepository>();
+        services.AddScoped<IGrantRepository, EfGrantRepository>();
+        services.AddScoped<IUserRoleRepository, EfUserRoleRepository>();
+
+        services.AddScoped<RoleAdminService>();
+        services.AddScoped<PermissionAdminService>();
+        services.AddScoped<GrantAdminService>();
+        services.AddScoped<UserRoleAdminService>();
 
         // Hosted services start in registration order: bootstrap first, then the first policy load.
         services.AddHostedService<RbacBootstrapHostedService>();

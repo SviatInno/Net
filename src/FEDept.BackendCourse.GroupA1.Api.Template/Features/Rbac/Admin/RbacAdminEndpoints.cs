@@ -21,24 +21,24 @@ public static class RbacAdminEndpoints
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         // Roles
-        group.MapGet("/roles", async (RbacAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListRolesAsync(ct)))
+        group.MapGet("/roles", async (RoleAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListAsync(ct)))
             .WithName("ListRoles")
             .WithSummary("List roles");
-        group.MapPost("/roles", async ([FromBody] RoleRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Created(await service.CreateRoleAsync(user.GetUserId(), request, ct)))
+        group.MapPost("/roles", async ([FromBody] RoleRequest request, ClaimsPrincipal user, RoleAdminService service, CancellationToken ct) =>
+                Created(await service.CreateAsync(user.GetUserId(), request, ct)))
             .WithName("CreateRole")
             .WithSummary("Create a role")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPut("/roles/{roleId}", async (string roleId, [FromBody] RoleRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Ok(await service.ReplaceRoleAsync(user.GetUserId(), roleId, request, ct)))
+        group.MapPut("/roles/{roleId}", async (string roleId, [FromBody] RoleRequest request, ClaimsPrincipal user, RoleAdminService service, CancellationToken ct) =>
+                Ok(await service.ReplaceAsync(user.GetUserId(), roleId, request, ct)))
             .WithName("ReplaceRole")
             .WithSummary("Replace the name and description of a role")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapDelete("/roles/{roleId}", async (string roleId, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Deleted(await service.DeleteRoleAsync(user.GetUserId(), roleId, ct)))
+        group.MapDelete("/roles/{roleId}", async (string roleId, ClaimsPrincipal user, RoleAdminService service, CancellationToken ct) =>
+                Deleted(await service.DeleteAsync(user.GetUserId(), roleId, ct)))
             .WithName("DeleteRole")
             .WithSummary("Delete a role without grants and without users")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -46,25 +46,25 @@ public static class RbacAdminEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Permissions
-        group.MapGet("/permissions", async (RbacAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListPermissionsAsync(ct)))
+        group.MapGet("/permissions", async (PermissionAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListAsync(ct)))
             .WithName("ListPermissions")
             .WithSummary("List permissions with their actions");
-        group.MapPost("/permissions", async ([FromBody] PermissionRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Created(await service.CreatePermissionAsync(user.GetUserId(), request, ct)))
+        group.MapPost("/permissions", async ([FromBody] PermissionRequest request, ClaimsPrincipal user, PermissionAdminService service, CancellationToken ct) =>
+                Created(await service.CreateAsync(user.GetUserId(), request, ct)))
             .WithName("CreatePermission")
             .WithSummary("Create a permission with 1 to 64 actions")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPut("/permissions/{permissionId}", async (string permissionId, [FromBody] PermissionRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Ok(await service.ReplacePermissionAsync(user.GetUserId(), permissionId, request, ct)))
+        group.MapPut("/permissions/{permissionId}", async (string permissionId, [FromBody] PermissionRequest request, ClaimsPrincipal user, PermissionAdminService service, CancellationToken ct) =>
+                Ok(await service.ReplaceAsync(user.GetUserId(), permissionId, request, ct)))
             .WithName("ReplacePermission")
             .WithSummary("Replace a permission and its whole set of actions")
             .WithDescription("Removing an action granted explicitly to a role is 409; all-actions grants cover the remaining and any new actions.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapDelete("/permissions/{permissionId}", async (string permissionId, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Deleted(await service.DeletePermissionAsync(user.GetUserId(), permissionId, ct)))
+        group.MapDelete("/permissions/{permissionId}", async (string permissionId, ClaimsPrincipal user, PermissionAdminService service, CancellationToken ct) =>
+                Deleted(await service.DeleteAsync(user.GetUserId(), permissionId, ct)))
             .WithName("DeletePermission")
             .WithSummary("Delete a permission that is not granted to any role")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -72,26 +72,26 @@ public static class RbacAdminEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Grants
-        group.MapGet("/grants", async (RbacAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListGrantsAsync(ct)))
+        group.MapGet("/grants", async (GrantAdminService service, CancellationToken ct) => TypedResults.Ok(await service.ListAsync(ct)))
             .WithName("ListGrants")
             .WithSummary("List grants of permissions to roles");
-        group.MapPost("/grants", async ([FromBody] GrantRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Created(await service.CreateGrantAsync(user.GetUserId(), request, ct)))
+        group.MapPost("/grants", async ([FromBody] GrantRequest request, ClaimsPrincipal user, GrantAdminService service, CancellationToken ct) =>
+                Created(await service.CreateAsync(user.GetUserId(), request, ct)))
             .WithName("CreateGrant")
             .WithSummary("Grant a permission to a role")
             .WithDescription("Missing or empty actions grant every current and future action of the permission.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPut("/grants/{grantId}", async (string grantId, [FromBody] GrantRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Ok(await service.ReplaceGrantAsync(user.GetUserId(), grantId, request, ct)))
+        group.MapPut("/grants/{grantId}", async (string grantId, [FromBody] GrantRequest request, ClaimsPrincipal user, GrantAdminService service, CancellationToken ct) =>
+                Ok(await service.ReplaceAsync(user.GetUserId(), grantId, request, ct)))
             .WithName("ReplaceGrant")
             .WithSummary("Replace a grant")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapDelete("/grants/{grantId}", async (string grantId, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Deleted(await service.DeleteGrantAsync(user.GetUserId(), grantId, ct)))
+        group.MapDelete("/grants/{grantId}", async (string grantId, ClaimsPrincipal user, GrantAdminService service, CancellationToken ct) =>
+                Deleted(await service.DeleteAsync(user.GetUserId(), grantId, ct)))
             .WithName("DeleteGrant")
             .WithSummary("Delete a grant")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -99,14 +99,14 @@ public static class RbacAdminEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // User roles
-        group.MapGet("/users/{userId}/roles", async (string userId, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Ok(await service.GetUserRolesAsync(user.GetUserId(), userId, ct)))
+        group.MapGet("/users/{userId}/roles", async (string userId, ClaimsPrincipal user, UserRoleAdminService service, CancellationToken ct) =>
+                Ok(await service.GetAsync(user.GetUserId(), userId, ct)))
             .WithName("GetUserRoles")
             .WithSummary("Role ids of a user")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPut("/users/{userId}/roles", async (string userId, [FromBody] UserRolesRequest request, ClaimsPrincipal user, RbacAdminService service, CancellationToken ct) =>
-                Ok(await service.ReplaceUserRolesAsync(user.GetUserId(), userId, request, ct)))
+        group.MapPut("/users/{userId}/roles", async (string userId, [FromBody] UserRolesRequest request, ClaimsPrincipal user, UserRoleAdminService service, CancellationToken ct) =>
+                Ok(await service.ReplaceAsync(user.GetUserId(), userId, request, ct)))
             .WithName("ReplaceUserRoles")
             .WithSummary("Replace the whole list of roles of a user")
             .WithDescription("An empty list removes every role. A change that leaves no active user with rbac@manage is 409.")
