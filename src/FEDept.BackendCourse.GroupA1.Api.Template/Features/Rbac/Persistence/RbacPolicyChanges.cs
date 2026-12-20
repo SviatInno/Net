@@ -1,16 +1,11 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure;
 using FEDept.BackendCourse.GroupA1.Api.Template.Users;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
-
-/// <summary>What an admin operation is, for the audit log.</summary>
-/// <param name="Name">Operation id, e.g. <c>ReplaceRole</c>.</param>
-/// <param name="EntityType">role, permission, grant or user_roles.</param>
-/// <param name="EntityId">Known for operations on an existing entity; for a create it comes from the result.</param>
-public sealed record AdminOperation(Guid ActorUserId, string Name, string EntityType, string? EntityId);
+namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Persistence;
 
 /// <summary>
 /// Runs every RBAC change the same way, so that the database stays the single source of truth:
@@ -24,7 +19,7 @@ public sealed record AdminOperation(Guid ActorUserId, string Name, string Entity
 /// </list>
 /// Constraint violations that slipped past the checks become 409, never an unhandled error.
 /// </summary>
-public sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, ILogger<RbacPolicyChanges> logger)
+internal sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, ILogger<RbacPolicyChanges> logger) : IRbacPolicyChanges
 {
     public async Task<RbacAdminResult<T>> ExecuteAsync<T>(
         AdminOperation operation,

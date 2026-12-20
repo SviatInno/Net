@@ -1,7 +1,3 @@
-using System.Data;
-using FEDept.BackendCourse.GroupA1.Api.Template.Data;
-using Microsoft.EntityFrameworkCore;
-
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 
 /// <summary>
@@ -58,8 +54,7 @@ public sealed class RbacPolicyStore(IServiceScopeFactory scopes, ILogger<RbacPol
     public async Task<RbacPolicySnapshot> RefreshAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var version = await db.RbacPolicyState.AsNoTracking().Select(s => s.Version).SingleAsync(cancellationToken);
+        var version = await scope.ServiceProvider.GetRequiredService<IRbacPolicyReader>().ReadVersionAsync(cancellationToken);
         return await GetAsync(version, cancellationToken);
     }
 
@@ -69,21 +64,9 @@ public sealed class RbacPolicyStore(IServiceScopeFactory scopes, ILogger<RbacPol
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var data = await scope.ServiceProvider.GetRequiredService<IRbacPolicyReader>().ReadPolicyAsync(cancellationToken);
 
-            // One consistent view: the version and the data it describes.
-            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-            var version = await db.RbacPolicyState.AsNoTracking().Select(s => s.Version).SingleAsync(cancellationToken);
-            var roleIds = await db.Roles.AsNoTracking().Select(r => r.Id).ToListAsync(cancellationToken);
-            var permissions = await db.Permissions.AsNoTracking()
-                .Select(p => new RbacPolicySnapshot.PermissionData(p.Id, p.Name, p.Actions.Select(a => a.Action).ToList()))
-                .ToListAsync(cancellationToken);
-            var grants = await db.RoleGrants.AsNoTracking()
-                .Select(g => new RbacPolicySnapshot.GrantData(g.RoleId, g.PermissionId, g.AllActions, g.Actions.Select(a => a.Action).ToList()))
-                .ToListAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-
-            var snapshot = RbacPolicySnapshot.Create(version, roleIds, permissions, grants);
+            var snapshot = RbacPolicySnapshot.Create(data.Version, data.RoleIds, data.Permissions, data.Grants);
             _current = snapshot;
             logger.PolicyLoaded(snapshot.Version, previous);
             return snapshot;
