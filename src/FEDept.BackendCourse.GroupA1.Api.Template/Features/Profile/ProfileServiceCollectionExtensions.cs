@@ -14,6 +14,9 @@ public static class ProfileServiceCollectionExtensions
 
         services.AddPhotoStorage();
         services.AddSingleton<UserProfileMapper>();
+        services.AddScoped<IUserProfileRepository, EfUserProfileRepository>();
+        services.AddScoped<ProfileTarget>();
+        services.AddScoped<UserProfileService>();
         return services;
     }
 }

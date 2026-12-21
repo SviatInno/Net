@@ -63,6 +63,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapRegistrationEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapRbacAdminEndpoints();
+app.MapProfileEndpoints();
 
 app.Run();
 
