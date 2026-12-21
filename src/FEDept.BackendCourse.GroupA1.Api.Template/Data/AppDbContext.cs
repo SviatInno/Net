@@ -8,6 +8,8 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public const int PhotoKeyMaxLength = 512;
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RegistrationChallenge> RegistrationChallenges => Set<RegistrationChallenge>();
@@ -42,8 +44,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasColumnName("status")
                 .HasMaxLength(16)
                 .HasConversion(s => UserStatusNames.ToName(s), s => UserStatusNames.FromName(s));
+            user.Property(u => u.DisplayName).HasColumnName("display_name").HasMaxLength(UserDisplayName.MaxLength);
+            user.Property(u => u.PhotoKey).HasColumnName("photo_key").HasMaxLength(PhotoKeyMaxLength);
             user.Property(u => u.CreatedAt).HasColumnName("created_at");
             user.Property(u => u.UpdatedAt).HasColumnName("updated_at");
+            user.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_users_display_name_length", "char_length(display_name) BETWEEN 1 AND 80");
+                t.HasCheckConstraint("ck_users_photo_key_not_empty", "photo_key <> ''");
+            });
         });
 
         modelBuilder.Entity<RegistrationChallenge>(challenge =>
