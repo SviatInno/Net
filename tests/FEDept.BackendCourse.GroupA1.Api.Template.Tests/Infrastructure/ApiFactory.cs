@@ -25,6 +25,8 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
     public const string AuditHmacKey = "YXVkaXQta2V5LWF1ZGl0LWtleS1hdWRpdC1rZXktYXVkLTQ=";
     public const string JwtIssuer = "https://localhost";
     public const string JwtAudience = "backend-course-tests";
+    public const string PublicApiBaseUrl = "https://api.example.test/v1";
+    private const string PublicApiBaseUrlKey = "PUBLIC_API_BASE_URL";
 
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
 
@@ -96,6 +98,7 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
         builder.UseSetting("JWT_ISSUER", JwtIssuer);
         builder.UseSetting("JWT_AUDIENCE", JwtAudience);
         builder.UseSetting("LOGIN_MAGIC_LINK_URL", "http://localhost:5173/login/confirm");
+        builder.UseSetting(PublicApiBaseUrlKey, PublicApiBaseUrl);
         // Valid S3 settings for startup validation; the storage itself is replaced below.
         builder.UseSetting(PhotoStorageOptions.ProviderKey, "s3");
         builder.UseSetting(PhotoStorageOptions.BucketKey, "test-photos");
