@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Email;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.Photos;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -30,6 +31,8 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
     public FakeEmailSender Emails { get; } = new();
 
     public CapturingLoggerProvider Logs { get; } = new();
+
+    public InMemoryPhotoStorage Photos { get; } = new();
 
     public static ApiFactory Create(PostgresFixture postgres, bool confirmation, string method = "Otp", int registerPermits = 1000) =>
         new(postgres.ConnectionString, new Dictionary<string, string?>
@@ -93,6 +96,10 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
         builder.UseSetting("JWT_ISSUER", JwtIssuer);
         builder.UseSetting("JWT_AUDIENCE", JwtAudience);
         builder.UseSetting("LOGIN_MAGIC_LINK_URL", "http://localhost:5173/login/confirm");
+        // Valid S3 settings for startup validation; the storage itself is replaced below.
+        builder.UseSetting(PhotoStorageOptions.ProviderKey, "s3");
+        builder.UseSetting(PhotoStorageOptions.BucketKey, "test-photos");
+        builder.UseSetting(PhotoStorageOptions.ServiceUrlKey, "http://127.0.0.1:9");
         foreach (var (key, value) in settings)
         {
             builder.UseSetting(key, value);
@@ -103,6 +110,7 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IEmailSender>(Emails);
+            services.AddSingleton<IPhotoStorage>(Photos);
         });
     }
 }
