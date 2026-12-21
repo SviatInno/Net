@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -20,7 +21,7 @@ public static partial class RateLimitingServiceCollectionExtensions
                 var policy = http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName ?? "unknown";
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger("FEDept.BackendCourse.GroupA1.Api.Template.RateLimiting")
-                    .RateLimitRejected(policy);
+                    .RateLimitRejected(policy, http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous");
 
                 TimeSpan? retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay) ? delay : null;
                 await ProblemResponses.WriteAsync(
@@ -47,6 +48,6 @@ public static partial class RateLimitingServiceCollectionExtensions
                 QueueLimit = 0,
             });
 
-    [LoggerMessage(EventId = 900, Level = LogLevel.Warning, Message = "Rate limit rejected a request: policy {Policy}")]
-    private static partial void RateLimitRejected(this ILogger logger, string policy);
+    [LoggerMessage(EventId = 900, Level = LogLevel.Warning, Message = "Rate limit rejected a request: policy {Policy}, user {ActorUserId}")]
+    private static partial void RateLimitRejected(this ILogger logger, string policy, string actorUserId);
 }

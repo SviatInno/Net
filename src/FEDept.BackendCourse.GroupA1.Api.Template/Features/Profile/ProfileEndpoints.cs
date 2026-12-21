@@ -20,10 +20,12 @@ public static class ProfileEndpoints
         var group = app.MapGroup("/users/{userId}")
             .WithTags("Users")
             .RequirePermission(RbacCatalog.Permissions.Users, RbacCatalog.UserActions.Read)
+            .RequireRateLimiting(ProfileRateLimiting.PolicyName)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         group.MapGet("", GetProfileAsync)
