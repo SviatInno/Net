@@ -13,12 +13,13 @@ public enum ProfileTargetAccess
 }
 
 /// <summary>
-/// Decides whether the actor may look up the requested user. <c>users@read</c> is already checked by the
-/// endpoint; a foreign id additionally needs <c>users@read_any</c>. Nothing here touches the target row.
+/// Decides whether the actor may look up the requested user. The base right (<c>users@read</c> or
+/// <c>users@update</c>) is already checked by the endpoint; a foreign id additionally needs the
+/// matching <c>*_any</c> action. Nothing here touches the target row.
 /// </summary>
 public sealed partial class ProfileTarget(AccessControl accessControl)
 {
-    public async Task<ProfileTargetAccess> CheckAsync(Guid actorUserId, string userId, CancellationToken cancellationToken)
+    public async Task<ProfileTargetAccess> CheckAsync(Guid actorUserId, string userId, string anyAction, CancellationToken cancellationToken)
     {
         if (!IsValidFormat(userId))
         {
@@ -30,13 +31,16 @@ public sealed partial class ProfileTarget(AccessControl accessControl)
             return ProfileTargetAccess.Self;
         }
 
-        return await accessControl.AuthorizeAsync(actorUserId, RbacCatalog.Permissions.Users, RbacCatalog.UserActions.ReadAny, cancellationToken) switch
+        return await AuthorizeAsync(actorUserId, anyAction, cancellationToken) switch
         {
             AccessDecision.Allowed => ProfileTargetAccess.Foreign,
             AccessDecision.Denied => ProfileTargetAccess.Forbidden,
             _ => ProfileTargetAccess.Unavailable,
         };
     }
+
+    public Task<AccessDecision> AuthorizeAsync(Guid actorUserId, string action, CancellationToken cancellationToken) =>
+        accessControl.AuthorizeAsync(actorUserId, RbacCatalog.Permissions.Users, action, cancellationToken);
 
     public static bool IsValidFormat(string? userId) => userId is not null && FormatPattern().IsMatch(userId);
 

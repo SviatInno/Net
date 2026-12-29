@@ -27,6 +27,7 @@ public static class RbacServiceCollectionExtensions
 
         services.AddScoped<IRbacPolicyReader, PostgresRbacPolicyReader>();
         services.AddScoped<IRbacPolicyChanges, RbacPolicyChanges>();
+        services.AddScoped<IRbacManagerGuard, PostgresRbacManagerGuard>();
         services.AddScoped<IRoleRepository, EfRoleRepository>();
         services.AddScoped<IPermissionRepository, EfPermissionRepository>();
         services.AddScoped<IGrantRepository, EfGrantRepository>();

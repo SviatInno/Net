@@ -1,4 +1,7 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.EmailChange;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.Photos;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Registration;
 using FEDept.BackendCourse.GroupA1.Api.Template.Users;
@@ -30,6 +33,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<RbacPolicyState> RbacPolicyState => Set<RbacPolicyState>();
 
+    public DbSet<EmailChangeChallenge> EmailChangeChallenges => Set<EmailChangeChallenge>();
+
+    public DbSet<StorageCleanupJob> StorageCleanupJobs => Set<StorageCleanupJob>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(user =>
@@ -38,7 +45,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             user.HasKey(u => u.Id);
             user.Property(u => u.Id).HasColumnName("id").ValueGeneratedNever();
             user.Property(u => u.Email).HasColumnName("email").HasMaxLength(254).IsRequired();
-            user.HasIndex(u => u.Email).IsUnique().HasDatabaseName("ux_users_email");
+            user.HasIndex(u => u.Email).IsUnique().HasDatabaseName(ProfileModelConfiguration.UserEmailUniqueIndex);
             user.Property(u => u.PasswordHash).HasColumnName("password_hash").HasMaxLength(256).IsRequired();
             user.Property(u => u.Status)
                 .HasColumnName("status")
@@ -120,5 +127,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         });
 
         modelBuilder.ConfigureRbac();
+        modelBuilder.ConfigureProfile();
     }
 }

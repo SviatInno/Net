@@ -31,15 +31,19 @@ public abstract class RbacAdminApiTestBase(PostgresFixture postgres) : IAsyncLif
     /// <summary>An active user with the default <c>user</c> role only.</summary>
     protected Guid UserId { get; private set; }
 
+    /// <summary>Extra configuration for the API of a test class.</summary>
+    protected virtual IReadOnlyDictionary<string, string?> Settings { get; } = new Dictionary<string, string?>();
+
     public async Task InitializeAsync()
     {
         ConnectionString = await postgres.CreateDatabaseAsync();
         AdminId = await AddUserAsync(UserStatus.Active);
         UserId = await AddUserAsync(UserStatus.Active);
-        Api = new ApiFactory(ConnectionString, new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>(Settings)
         {
             [RbacOptions.BootstrapAdminUserIdKey] = AdminId.ToString(),
-        });
+        };
+        Api = new ApiFactory(ConnectionString, settings);
         Client = Api.CreateCookielessClient();
     }
 
@@ -88,14 +92,13 @@ public abstract class RbacAdminApiTestBase(PostgresFixture postgres) : IAsyncLif
     }
 
     /// <summary>Sends a request as <paramref name="actor"/> (the admin by default); <c>null</c> sends no cookie.</summary>
-    protected Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null, Guid? actor = default, bool anonymous = false)
-    {
-        var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
+    protected Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null, Guid? actor = default, bool anonymous = false) =>
+        SendContentAsync(method, path, body is null ? null : JsonContent.Create(body), actor, anonymous);
 
+    /// <summary>Like <see cref="SendAsync"/> with any body: raw JSON, multipart.</summary>
+    protected Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string path, HttpContent? content, Guid? actor = default, bool anonymous = false)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = content };
         if (!anonymous)
         {
             var token = Api.Services.GetRequiredService<TokenService>().IssuePair(actor ?? AdminId).AccessToken;

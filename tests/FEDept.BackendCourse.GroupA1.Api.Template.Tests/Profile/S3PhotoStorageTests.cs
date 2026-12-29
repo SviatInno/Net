@@ -104,4 +104,16 @@ public sealed class S3PhotoStorageTests(S3Fixture s3) : IClassFixture<S3Fixture>
     [Fact]
     public async Task InvalidKey_IsRejected_WithoutCallingTheServer() =>
         await Assert.ThrowsAsync<ArgumentException>(() => Storage("http://127.0.0.1:9").ReadAsync("../x", CancellationToken.None));
+
+    [Fact]
+    public async Task Write_StoresTheObject_AndUnreachableServerIsFalse()
+    {
+        var key = $"users/{Guid.NewGuid():N}/photo.webp";
+
+        Assert.True(await Storage().WriteAsync(key, new byte[] { 1, 2, 3, 4 }, CancellationToken.None));
+        Assert.False(await Storage("http://127.0.0.1:9").WriteAsync(key, new byte[] { 1 }, CancellationToken.None));
+
+        await using var read = await Storage().ReadAsync(key, CancellationToken.None);
+        Assert.Equal(4, read.Length);
+    }
 }

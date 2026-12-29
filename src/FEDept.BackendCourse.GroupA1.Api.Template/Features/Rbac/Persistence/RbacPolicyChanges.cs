@@ -1,7 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
 using FEDept.BackendCourse.GroupA1.Api.Template.Infrastructure;
-using FEDept.BackendCourse.GroupA1.Api.Template.Users;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -19,7 +18,7 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Persistence;
 /// </list>
 /// Constraint violations that slipped past the checks become 409, never an unhandled error.
 /// </summary>
-internal sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, ILogger<RbacPolicyChanges> logger) : IRbacPolicyChanges
+internal sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, IRbacManagerGuard managers, ILogger<RbacPolicyChanges> logger) : IRbacPolicyChanges
 {
     public async Task<RbacAdminResult<T>> ExecuteAsync<T>(
         AdminOperation operation,
@@ -44,7 +43,7 @@ internal sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, 
                 if (result.Error is null)
                 {
                     await db.SaveChangesAsync(cancellationToken);
-                    if (!await HasActiveManagerAsync(cancellationToken))
+                    if (!await managers.HasActiveManagerAsync(cancellationToken))
                     {
                         result = RbacAdminError.LastManager;
                     }
@@ -96,25 +95,6 @@ internal sealed class RbacPolicyChanges(AppDbContext db, RbacPolicyStore store, 
         {
             // Logged by the store; the next access check retries.
         }
-    }
-
-    /// <summary>At least one active user has a role whose grant of <c>rbac</c> covers <c>manage</c>.</summary>
-    private Task<bool> HasActiveManagerAsync(CancellationToken cancellationToken)
-    {
-        var active = UserStatusNames.ToName(UserStatus.Active);
-        return db.Database.SqlQuery<bool>(
-            $"""
-            SELECT EXISTS (
-                SELECT 1
-                FROM user_roles ur
-                JOIN users u ON u.id = ur.user_id AND u.status = {active}
-                JOIN role_grants g ON g.role_id = ur.role_id
-                JOIN permissions p ON p.id = g.permission_id AND p.name = {RbacCatalog.Permissions.Rbac}
-                JOIN permission_actions pa ON pa.permission_id = p.id AND pa.action = {RbacCatalog.RbacActions.Manage}
-                WHERE g.all_actions
-                   OR EXISTS (SELECT 1 FROM role_grant_actions ga WHERE ga.grant_id = g.id AND ga.action = pa.action)
-            ) AS "Value"
-            """).SingleAsync(cancellationToken);
     }
 
     private static RbacAdminError? ToConflict(Exception exception)

@@ -64,6 +64,7 @@ app.MapRegistrationEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapRbacAdminEndpoints();
 app.MapProfileEndpoints();
+app.MapProfileEditEndpoints();
 
 app.Run();
 

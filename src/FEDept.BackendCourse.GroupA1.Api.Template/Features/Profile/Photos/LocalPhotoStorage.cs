@@ -49,6 +49,21 @@ public sealed class LocalPhotoStorage : IPhotoStorage
         }
     }
 
+    public async Task<bool> WriteAsync(string key, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    {
+        var path = PathOf(key);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path, content, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private string PathOf(string key)
     {
         PhotoKeys.EnsureValid(key);

@@ -96,7 +96,7 @@ public sealed class UserProfileService(
 
     private async Task<Admission> AdmitAsync(ProfileRequest request, string operation, string path, CancellationToken cancellationToken)
     {
-        switch (await target.CheckAsync(request.ActorUserId, request.UserId, cancellationToken))
+        switch (await target.CheckAsync(request.ActorUserId, request.UserId, RbacCatalog.UserActions.ReadAny, cancellationToken))
         {
             case ProfileTargetAccess.Self:
                 return new Admission("self", ProfileOutcome.Ok);

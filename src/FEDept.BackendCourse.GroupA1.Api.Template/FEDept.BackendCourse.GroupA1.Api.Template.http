@@ -177,3 +177,48 @@ GET {{host}}/users/paste-user-id
 ###
 
 GET {{host}}/users/paste-user-id/photo
+
+###
+
+# displayName for oneself; email and status need users@update_any.
+PATCH {{host}}/users/paste-user-id
+Content-Type: application/json
+
+{
+  "displayName": "Ann"
+}
+
+###
+
+PUT {{host}}/users/paste-user-id/photo
+Content-Type: multipart/form-data; boundary=photo
+
+--photo
+Content-Disposition: form-data; name="file"; filename="photo.png"
+Content-Type: image/png
+
+< ./photo.png
+--photo--
+
+###
+
+DELETE {{host}}/users/paste-user-id/photo
+
+###
+
+POST {{host}}/users/paste-user-id/email-change
+Content-Type: application/json
+
+{
+  "newEmail": "new@example.com"
+}
+
+###
+
+POST {{host}}/users/paste-user-id/email-change/confirm
+Content-Type: application/json
+
+{
+  "challengeId": "paste-challenge-id",
+  "code": "123456"
+}
