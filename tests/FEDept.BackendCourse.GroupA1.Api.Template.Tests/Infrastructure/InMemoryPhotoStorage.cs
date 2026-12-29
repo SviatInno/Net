@@ -10,6 +10,13 @@ public sealed class InMemoryPhotoStorage : IPhotoStorage
 
     public bool Unavailable { get; set; }
 
+    /// <summary>Only writes fail (reads and deletes still work).</summary>
+    public bool WritesFail { get; set; }
+
+    public IReadOnlyCollection<string> Keys => _objects.Keys.ToList();
+
+    public byte[] Get(string key) => _objects[key];
+
     public int Reads => _reads;
 
     private int _reads;
@@ -41,5 +48,17 @@ public sealed class InMemoryPhotoStorage : IPhotoStorage
         }
 
         return Task.FromResult(_objects.TryRemove(key, out _) ? PhotoStorageStatus.Found : PhotoStorageStatus.NotFound);
+    }
+
+    public Task<bool> WriteAsync(string key, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    {
+        PhotoKeys.EnsureValid(key);
+        if (Unavailable || WritesFail)
+        {
+            return Task.FromResult(false);
+        }
+
+        _objects[key] = content.ToArray();
+        return Task.FromResult(true);
     }
 }

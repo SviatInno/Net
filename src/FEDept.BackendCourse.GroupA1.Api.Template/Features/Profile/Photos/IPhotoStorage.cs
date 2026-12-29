@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.Photos;
@@ -20,6 +22,9 @@ public interface IPhotoStorage
 
     /// <summary><see cref="PhotoStorageStatus.Found"/> when the object existed and was deleted.</summary>
     Task<PhotoStorageStatus> DeleteAsync(string key, CancellationToken cancellationToken);
+
+    /// <returns><c>false</c> when the storage is unavailable; the object may then be partly written.</returns>
+    Task<bool> WriteAsync(string key, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 }
 
 public sealed class PhotoReadResult : IAsyncDisposable
@@ -68,6 +73,9 @@ public static partial class PhotoKeys
         key is { Length: > 0 and <= MaxLength }
         && KeyPattern().IsMatch(key)
         && key.Split('/').All(segment => segment is { Length: > 0 } and not "." and not "..");
+
+    /// <summary>A new opaque key: 192 random bits, nothing about the user or the original file.</summary>
+    public static string New() => $"photos/{Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(24))}.webp";
 
     public static void EnsureValid(string key)
     {

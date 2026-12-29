@@ -15,7 +15,11 @@ public sealed record UserProfileResponse(
 
 /// <summary>The columns a profile read selects.</summary>
 public sealed record UserProfileRow(
-    Guid Id, string Email, string? DisplayName, string? PhotoKey, UserStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    Guid Id, string Email, string? DisplayName, string? PhotoKey, UserStatus Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt)
+{
+    public static UserProfileRow From(User user) =>
+        new(user.Id, user.Email, user.DisplayName, user.PhotoKey, user.Status, user.CreatedAt, user.UpdatedAt);
+}
 
 /// <summary>The columns a photo read selects.</summary>
 public sealed record UserPhotoRow(Guid Id, UserStatus Status, string? PhotoKey);
@@ -29,6 +33,8 @@ public static class UserPhoto
 
 public sealed class UserProfileMapper(IOptions<PublicApiOptions> options)
 {
+    public UserProfileResponse ToResponse(User user) => ToResponse(UserProfileRow.From(user));
+
     public UserProfileResponse ToResponse(UserProfileRow row) => new(
         row.Id,
         row.Email,

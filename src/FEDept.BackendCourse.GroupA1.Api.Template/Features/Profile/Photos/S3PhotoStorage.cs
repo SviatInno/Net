@@ -48,6 +48,24 @@ public sealed partial class S3PhotoStorage(IAmazonS3 s3, string bucket, ILogger<
         }
     }
 
+    public async Task<bool> WriteAsync(string key, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    {
+        PhotoKeys.EnsureValid(key);
+        try
+        {
+            using var stream = new MemoryStream(content.ToArray(), writable: false);
+            await s3.PutObjectAsync(
+                new PutObjectRequest { BucketName = bucket, Key = key, InputStream = stream, ContentType = "image/webp" },
+                cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (IsUnavailable(exception, cancellationToken))
+        {
+            LogUnavailable(logger, "write", exception.GetType().Name);
+            return false;
+        }
+    }
+
     // A timeout is a cancellation the caller did not ask for.
     private static bool IsUnavailable(Exception exception, CancellationToken cancellationToken) => exception switch
     {

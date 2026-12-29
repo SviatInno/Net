@@ -21,6 +21,11 @@ public sealed class User
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Profile edits apply only to these states; pending, deleting and deleted belong to other flows.</summary>
+    public bool CanBeEdited() => CanBeEdited(Status);
+
+    public static bool CanBeEdited(UserStatus status) => status is UserStatus.Active or UserStatus.Blocked;
 }
 
 /// <summary>Only <see cref="Active"/> users may sign in or use a token.</summary>

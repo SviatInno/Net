@@ -26,6 +26,7 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
     public const string JwtIssuer = "https://localhost";
     public const string JwtAudience = "backend-course-tests";
     public const string PublicApiBaseUrl = "https://api.example.test/v1";
+    public const string EmailChangeHmacKey = "ZW1haWwtY2hhbmdlLWtleS1lbWFpbC1jaGFuZ2Uta2V5LTU=";
     private const string PublicApiBaseUrlKey = "PUBLIC_API_BASE_URL";
 
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
@@ -99,6 +100,11 @@ public sealed class ApiFactory(string connectionString, IDictionary<string, stri
         builder.UseSetting("JWT_AUDIENCE", JwtAudience);
         builder.UseSetting("LOGIN_MAGIC_LINK_URL", "http://localhost:5173/login/confirm");
         builder.UseSetting(PublicApiBaseUrlKey, PublicApiBaseUrl);
+        builder.UseSetting("EMAIL_CHANGE_HMAC_KEY", EmailChangeHmacKey);
+        builder.UseSetting("EMAIL_CHANGE_MAGIC_LINK_URL", "http://localhost:5173/profile/email/confirm");
+
+        // Tests run the cleanup worker explicitly.
+        builder.UseSetting("STORAGE_CLEANUP_ENABLED", "false");
         // Valid S3 settings for startup validation; the storage itself is replaced below.
         builder.UseSetting(PhotoStorageOptions.ProviderKey, "s3");
         builder.UseSetting(PhotoStorageOptions.BucketKey, "test-photos");

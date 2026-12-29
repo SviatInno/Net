@@ -75,6 +75,112 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data.Migrations
                     b.ToTable("login_challenges", (string)null);
                 });
 
+            modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.EmailChange.EmailChangeChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<string>("ConsumedReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("consumed_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<string>("NewEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("new_email");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "UserId" }, "ix_email_change_challenges_user_id");
+
+                    b.HasIndex(new[] { "UserId" }, "ux_email_change_challenges_user_id_open")
+                        .IsUnique()
+                        .HasFilter("consumed_at IS NULL");
+
+                    b.ToTable("email_change_challenges", (string)null);
+                });
+
+            modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.Photos.StorageCleanupJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("object_key");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "Status", "NextAttemptAt" }, "ix_storage_cleanup_jobs_status_next_attempt_at");
+
+                    b.ToTable("storage_cleanup_jobs", (string)null);
+                });
+
             modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -392,6 +498,15 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data.Migrations
                 });
 
             modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication.LoginChallenge", b =>
+                {
+                    b.HasOne("FEDept.BackendCourse.GroupA1.Api.Template.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile.EmailChange.EmailChangeChallenge", b =>
                 {
                     b.HasOne("FEDept.BackendCourse.GroupA1.Api.Template.Users.User", null)
                         .WithMany()
