@@ -74,6 +74,9 @@ dotnet dev-certs https --trust
 | `GET` `POST` `PUT` `DELETE` | `/admin/rbac/...` | RBAC administration (roles, permissions, grants, user roles); requires `rbac@manage`. See [RBAC](#rbac). |
 | `GET` | `/users/{userId}` | Safe profile of a user; `users@read`, plus `users@read_any` for another user. See [User profile](#user-profile). |
 | `GET` | `/users/{userId}/photo` | Profile photo (`image/webp`) with the same access rules. |
+| `PATCH` | `/users/{userId}` | Change `displayName`; `email` and `status` need `users@update_any`. See [Profile changes](#profile-changes). |
+| `PUT` `DELETE` | `/users/{userId}/photo` | Upload (multipart `file`) or clear the profile photo. |
+| `POST` | `/users/{userId}/email-change` (+ `/resend`, `/confirm`) | Self-service email change confirmed by OTP or magic link. |
 
 ## Registration
 
@@ -224,6 +227,37 @@ Exactly these seven fields. `displayName` is `null` when not set; `photoUrl` is 
 Rate limit per user, shared by both operations: 120 requests a minute for own data, 60 for other users → `429 rate_limited`.
 
 Audit events: 5000 (foreign reads and every `404` after access: operation, `self`/`foreign`, actor, target, result, duration, request id), 5001 (`users@read_any` denied: operation path and permission, no target), 5002 (RBAC or storage unavailable), 5003 (photo key without object), 4000 (storage error type), 900 (rate limit: policy and user). Emails, names, photo URLs and bytes, storage keys and secrets are never logged.
+
+## Profile changes
+
+| Key | Meaning |
+| --- | --- |
+| `EMAIL_CHANGE_METHOD` | `otp` (default) or `magic_link`; chosen by the server, never by the client. |
+| `EMAIL_CHANGE_HMAC_KEY` | Base64 of at least 32 random bytes, different from every other key. Without a usable key `/health/ready` is `503` and email change answers `503`. |
+| `EMAIL_CHANGE_MAGIC_LINK_URL` | Frontend page that reads `#token=…` and POSTs it to `/users/{userId}/email-change/confirm` with the session cookie. |
+| `STORAGE_CLEANUP_ENABLED`, `STORAGE_CLEANUP_INTERVAL_SECONDS` | Background deletion of old photo objects (default on, every 15 s). |
+
+Every operation: session (`401`) → CSRF for cross-origin requests (`403 csrf_rejected`) → `users@update` (`403`) → for another user's id `users@update_any` (`403`) → lookup (`404`). Targets in `pending`, `deleting` or `deleted` get `409 user_state`. Success returns the safe profile (seven fields).
+
+`PATCH /users/{userId}` — JSON object with 1–3 of `displayName` (string or `null` to clear), `email`, `status` (`active` / `blocked`). Unknown, repeated or read-only fields, an empty object and `null` email/status are `400`. `email` and `status` need `users@update_any` even for one's own id. Values equal to the current ones are a no-op (`200`, `updatedAt` unchanged). A taken email is `409 email_taken`; of two concurrent requests for one address the unique index lets exactly one win. A direct email change closes the target's open email change as `admin_override`. Blocking closes the user's open login and email change challenges (`user_inactive`); the next access or refresh is `401`. Blocking the last active user with `rbac@manage` is `409 last_rbac_manager` (serialized with RBAC changes by the same lock).
+
+Email change (own account only, otherwise `403`):
+
+| Step | Body | Result |
+| --- | --- | --- |
+| `POST …/email-change` | `{ newEmail }` | `202 { confirmationRequired, method, challengeId, expiresInSeconds: 600, resendAfterSeconds: 60 }`; the code or link goes to the new address only. Current address or taken one: `409`. |
+| `POST …/email-change/resend` | `{ challengeId }` | `202`, new secret, the old one stops working. |
+| `POST …/email-change/confirm` | `{ challengeId, code }` or `{ token }` | `200` profile with the new email. |
+
+A new email or resend within 60 seconds is `429 resend_too_early`; more than five emails an hour is `429 rate_limited`. If SMTP refuses after the commit: `503 email_delivery_failed` with `challengeId`, `method`, `retryAfterSeconds` — continue with resend. The fifth wrong code is `400 attempts_exhausted`, later calls `429`; a wrong link does not count. Expired (10 minutes after the last send), replaced, confirmed or `user_inactive` challenges are `400 invalid_confirmation`; `admin_override` and `email_conflict` are `409`. If another account took the address meanwhile, only the email update is rolled back (savepoint), the challenge is closed as `email_conflict` and the answer is `409`.
+
+Photo: `PUT /users/{userId}/photo` takes `multipart/form-data` with exactly one part, a file named `file` (JPEG, PNG or WebP, at most 5 MiB; reading stops after the limit → `413`). Type mismatch or another format → `415`; damaged, animated, smaller than 64 or larger than 4096 px per side → `400`. The image is turned by its EXIF orientation, shrunk to fit 1024×1024, stripped of metadata and stored as WebP under a random key. `DELETE /users/{userId}/photo` → `204` (also when there is no photo).
+
+Partial failures: the new object is written before the database changes and is guarded by an `upload_unconfirmed` job, so an object that never got linked is deleted after an hour. Replacing or clearing a photo creates a `storage_cleanup_jobs` row in the same transaction; the worker deletes the object (`not_found` counts as done, a key still used by a user is never deleted), retrying an unavailable storage every minute up to five attempts before `failed`.
+
+Rate limits per user: 30 changes an hour for PATCH and photo operations.
+
+Audit events: 5100–5103 (PATCH result with field names, status changes, email conflicts), 5200–5203 (email change: created, resent, sent, confirmed, rejected with reason), 5300–5301 (photo uploaded, cleared, rejected), 5400–5404 (cleanup queued, done, retry, failed). Values, addresses, names, file contents, keys and secrets are never logged.
 
 ## OpenAPI
 

@@ -90,4 +90,29 @@ public sealed class LocalPhotoStorageTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => _storage.ReadAsync(key, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => _storage.DeleteAsync(key, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Write_CreatesTheObject_ThatCanBeReadBack()
+    {
+        Assert.True(await _storage.WriteAsync("photos/new.webp", new byte[] { 4, 5 }, CancellationToken.None));
+
+        await using var read = await _storage.ReadAsync("photos/new.webp", CancellationToken.None);
+        Assert.Equal(PhotoStorageStatus.Found, read.Status);
+        Assert.Equal(2, read.Length);
+    }
+
+    [Fact]
+    public async Task Write_IntoAnUnwritableFolder_IsFalse()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "locked"));
+        File.SetUnixFileMode(Path.Combine(_root, "locked"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.False(await _storage.WriteAsync("locked/new.webp", new byte[] { 1 }, CancellationToken.None));
+        }
+        finally
+        {
+            File.SetUnixFileMode(Path.Combine(_root, "locked"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 }
