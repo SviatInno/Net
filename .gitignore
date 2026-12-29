@@ -26,3 +26,4 @@ appsettings.Local.json
 publish/
 *.nupkg
 *.snupkg
+**/App_Data/

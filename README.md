@@ -72,6 +72,8 @@ dotnet dev-certs https --trust
 | `GET` | `/auth/me` | Example protected endpoint: `200` with `userId` for a valid access cookie, otherwise `401`. |
 | `GET` | `/health/ready` | Readiness: `200` when the current RBAC policy is loaded, otherwise `503`. |
 | `GET` `POST` `PUT` `DELETE` | `/admin/rbac/...` | RBAC administration (roles, permissions, grants, user roles); requires `rbac@manage`. See [RBAC](#rbac). |
+| `GET` | `/users/{userId}` | Safe profile of a user; `users@read`, plus `users@read_any` for another user. See [User profile](#user-profile). |
+| `GET` | `/users/{userId}/photo` | Profile photo (`image/webp`) with the same access rules. |
 
 ## Registration
 
@@ -190,6 +192,38 @@ Every operation requires `rbac@manage` (`403` before any validation or lookup, s
 Rules: names (roles, permissions, actions) are trimmed and lower-cased, then must match `^[a-z][a-z0-9._-]{0,63}$`; `description` is trimmed, at most 500 characters, empty is stored as `null`; a permission has 1–64 unique actions; ids are server-generated UUIDs.
 
 Errors: `400 validation_failed` (with `errors` per field: malformed id, name, description, repeated value, action not in the permission); `404 not_found`; `409` `role_name_taken`, `permission_name_taken`, `grant_exists`, `role_in_use`, `permission_in_use`, `action_in_use`, `last_rbac_manager`; `503 service_unavailable`. Audit events: 3040 (change: actor, operation, entity, new version) and 3041 (rejected: actor, operation, entity, version, status, code). Descriptions and request bodies are never logged.
+
+## User profile
+
+| Key | Meaning |
+| --- | --- |
+| `PUBLIC_API_BASE_URL` | Absolute `https` address of this API without query or fragment, e.g. `https://api.example.com`. `photoUrl` is built from it. Required. |
+| `PHOTO_STORAGE` | `s3` (production) or `local` (Development only, one instance). |
+| `PHOTO_STORAGE_LOCAL_PATH` | Folder for `local`, relative to the content root (`App_Data/photos` in Development). |
+| `PHOTO_S3_BUCKET`, `PHOTO_S3_REGION` | Bucket and AWS region. |
+| `PHOTO_S3_SERVICE_URL`, `PHOTO_S3_FORCE_PATH_STYLE` | For S3-compatible servers other than AWS. |
+| `PHOTO_S3_ACCESS_KEY`, `PHOTO_S3_SECRET_KEY` | Optional, set together; otherwise the default AWS credential chain is used. |
+
+Invalid settings stop the application at startup; messages name the key, never the value.
+
+The users table stores `display_name` (1–80 code points, NFC, no control characters; validated by `UserDisplayName` on write) and `photo_key` (an opaque storage key that never leaves the API).
+
+Order of checks for both operations: session (`401`) → `users@read` (`403`) → `userId` format (`400`: 1–128 of `A-Z a-z 0-9 _ -`) → for another user's id `users@read_any` (`403`) → lookup (`404`). Both `403`s happen before the target is looked up, so they look the same for existing and missing users. `userId` is compared with the caller's id as given: the same id in another case counts as another user.
+
+`GET /users/{userId}` → `200`:
+
+```json
+{ "id": "…", "email": "ann@example.com", "displayName": "Ann", "photoUrl": "https://api.example.com/users/…/photo",
+  "status": "active", "createdAt": "2026-12-21T10:00:00+00:00", "updatedAt": "2026-12-21T10:00:00+00:00" }
+```
+
+Exactly these seven fields. `displayName` is `null` when not set; `photoUrl` is `null` without a photo and for `deleting`/`deleted` users. A target with any of the five statuses is visible to a caller with the needed permissions.
+
+`GET /users/{userId}/photo` → `200` with the WebP bytes (streamed), `Content-Type: image/webp`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`. `404` without touching the storage when the user or photo is missing or the user is `deleting`/`deleted`. `503` when the storage is unavailable or the stored key has no object (logged as an inconsistency).
+
+Rate limit per user, shared by both operations: 120 requests a minute for own data, 60 for other users → `429 rate_limited`.
+
+Audit events: 5000 (foreign reads and every `404` after access: operation, `self`/`foreign`, actor, target, result, duration, request id), 5001 (`users@read_any` denied: operation path and permission, no target), 5002 (RBAC or storage unavailable), 5003 (photo key without object), 4000 (storage error type), 900 (rate limit: policy and user). Emails, names, photo URLs and bytes, storage keys and secrets are never logged.
 
 ## OpenAPI
 

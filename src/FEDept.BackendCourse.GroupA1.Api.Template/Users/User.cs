@@ -12,6 +12,12 @@ public sealed class User
 
     public UserStatus Status { get; set; }
 
+    /// <summary>Validated with <see cref="UserDisplayName"/>; <c>null</c> when not set.</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>Opaque key of the photo object in the storage; never returned to clients.</summary>
+    public string? PhotoKey { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

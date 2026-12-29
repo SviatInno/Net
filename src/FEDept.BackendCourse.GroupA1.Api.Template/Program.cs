@@ -1,5 +1,6 @@
 using FEDept.BackendCourse.GroupA1.Api.Template.Data;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication;
+using FEDept.BackendCourse.GroupA1.Api.Template.Features.Profile;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Rbac.Admin;
 using FEDept.BackendCourse.GroupA1.Api.Template.Features.Registration;
@@ -25,6 +26,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 builder.Services.AddRegistration(builder.Configuration);
 builder.Services.AddAuthenticationFeature(builder.Configuration);
 builder.Services.AddRbac();
+builder.Services.AddUserProfile();
 
 var app = builder.Build();
 
@@ -61,6 +63,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapRegistrationEndpoints();
 app.MapAuthenticationEndpoints();
 app.MapRbacAdminEndpoints();
+app.MapProfileEndpoints();
 
 app.Run();
 

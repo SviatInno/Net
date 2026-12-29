@@ -170,3 +170,10 @@ Content-Type: application/json
   "roleIds": ["paste-role-id"]
 }
 
+
+### User profile: own id needs users@read, another user's id also users@read_any.
+GET {{host}}/users/paste-user-id
+
+###
+
+GET {{host}}/users/paste-user-id/photo

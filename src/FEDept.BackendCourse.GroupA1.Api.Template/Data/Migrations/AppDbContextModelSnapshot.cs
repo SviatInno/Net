@@ -345,6 +345,11 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("display_name");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -356,6 +361,11 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("PhotoKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("photo_key");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -373,7 +383,12 @@ namespace FEDept.BackendCourse.GroupA1.Api.Template.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
 
-                    b.ToTable("users", (string)null);
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_display_name_length", "char_length(display_name) BETWEEN 1 AND 80");
+
+                            t.HasCheckConstraint("ck_users_photo_key_not_empty", "photo_key <> ''");
+                        });
                 });
 
             modelBuilder.Entity("FEDept.BackendCourse.GroupA1.Api.Template.Features.Authentication.LoginChallenge", b =>
